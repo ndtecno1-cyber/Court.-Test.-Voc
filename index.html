@@ -2,8 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<meta name="theme-color" content="#fdf3f7">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Court Vocabulary — юридический словарь</title>
 <style>
   :root {
@@ -617,45 +616,64 @@
   }
   function nextTestQuestion() {
     if (testIndex >= testTotal) {
-      el.qWord.textContent = 'Тест завершён!';
-      el.options.innerHTML = '';
       el.btnNextQuestion.style.display = 'none';
       return;
     }
-    el.btnNextQuestion.style.display = 'none';
-    const w = WORDS[Math.floor(Math.random() * WORDS.length)];
+    el.btnNextQuestion.style.display = 'block';
+    
+    const words = unlearnedOnly ? WORDS.filter(w => !learnedSet.has(w.en)) : WORDS;
+    if (words.length === 0) {
+        el.qWord.textContent = "Нет слов для теста!";
+        return;
+    }
+
+    const w = words[Math.floor(Math.random() * words.length)];
     const isEnRu = testDirection === 'en-ru';
+    
     el.qLang.textContent = isEnRu ? 'English' : 'Русский';
     el.qWord.textContent = isEnRu ? w.en : w.ru;
-    const correct = isEnRu ? w.ru : w.en;
-    const allOptions = WORDS.map(x => isEnRu ? x.ru : x.en).filter(o => o !== correct);
-    const opts = [correct, ...shuffleArray(allOptions).slice(0, 3)];
+    
+    const correctAnswer = isEnRu ? w.ru : w.en;
+    const allOptions = isEnRu ? WORDS.map(x => x.ru) : WORDS.map(x => x.en);
+    
+    // Генерируем 3 неправильных варианта
+    let wrongOptions = ;
+    while (wrongOptions.length < 3) {
+      const opt = allOptions[Math.floor(Math.random() * allOptions.length)];
+      if (opt !== correctAnswer && !wrongOptions.includes(opt)) {
+        wrongOptions.push(opt);
+      }
+    }
+    
+    const optionsArr = [correctAnswer, ...wrongOptions];
+    shuffleArray(optionsArr);
+    
     el.options.innerHTML = '';
-    shuffleArray(opts).forEach(o => {
+    optionsArr.forEach(opt => {
       const btn = document.createElement('div');
       btn.className = 'option';
-      btn.textContent = o;
-      btn.addEventListener('click', () => checkTestAnswer(btn, o === correct, correct));
+      btn.textContent = opt;
+      btn.addEventListener('click', () => checkAnswer(btn, opt === correctAnswer));
       el.options.appendChild(btn);
     });
+    
     testIndex++;
+    el.testTotalEl.textContent = testTotal;
+    el.testScoreEl.textContent = testScore;
   }
-  function checkTestAnswer(btn, isCorrect, correct) {
-    const btns = el.options.querySelectorAll('.option');
-    btns.forEach(b => b.disabled = true);
+  function checkAnswer(btn, isCorrect) {
+    const options = document.querySelectorAll('.option');
+    options.forEach(o => o.disabled = true);
     if (isCorrect) {
+      btn.classList.add('correct');
       testScore++;
       testStreak++;
-      btn.classList.add('correct');
     } else {
-      testStreak = 0;
       btn.classList.add('wrong');
-      Array.from(btns).find(b => b.textContent === correct).classList.add('correct');
+      testStreak = 0;
     }
     el.testScoreEl.textContent = testScore;
-    el.testTotalEl.textContent = testTotal;
     el.testStreakEl.textContent = testStreak;
-    el.btnNextQuestion.style.display = 'block';
   }
 
   // Прогресс
@@ -663,59 +681,59 @@
     const total = WORDS.length;
     const learned = learnedSet.size;
     const left = total - learned;
+    const percent = Math.round((learned / total) * 100);
+    
     el.stTotal.textContent = total;
     el.stLearned.textContent = learned;
     el.stLeft.textContent = left;
-    el.progBar.style.width = `\${(learned / total) * 100}%`;
-    el.progPercent.textContent = `\${Math.round((learned / total) * 100)}%`;
-    renderLearnedList();
-  }
-  function renderLearnedList() {
-    const body = el.learnedListBody;
-    body.innerHTML = '';
-    if (learnedSet.size === 0) {
-      body.innerHTML = '<p class="empty-note">Пока ничего не выучено — начинайте с карточек!</p>';
+    el.progBar.style.width = `\${percent}%`;
+    el.progPercent.textContent = `\${percent}%`;
+    
+    const list = el.learnedListBody;
+    list.innerHTML = '';
+    if (learned === 0) {
+      list.innerHTML = '<p class="empty-note">Пока ничего не выучено — начинайте с карточек!</p>';
       return;
     }
-    [...learnedSet].forEach(en => {
-      const w = WORDS.find(x => x.en === en);
-      const div = document.createElement('div');
-      div.className = 'learned-item';
-      div.innerHTML = `<b>${w.en}</b> — ${w.ru}`;
-      body.appendChild(div);
+    
+    // Показываем последние выученные (или все, если мало)
+    const learnedList = Array.from(learnedSet);
+    // Для простоты берем первые 20, так как полный список может быть длинным
+    const displayList = learnedList.slice(0, 20); 
+    
+    displayList.forEach(enWord => {
+      const item = document.createElement('div');
+      item.className = 'learned-item';
+      const wordObj = WORDS.find(w => w.en === enWord);
+      item.innerHTML = `<b>${enWord}</b> — ${wordObj.ru}`;
+      list.appendChild(item);
     });
+    
+    if (learned > 20) {
+        const note = document.createElement('p');
+        note.className = 'empty-note';
+        note.textContent = `... и еще \${learned - 20} слов`;
+        list.appendChild(note);
+    }
   }
-  function updateProgressView() {
-    const total = WORDS.length;
-    const learned = learnedSet.size;
-    const left = total - learned;
-    el.stTotal.textContent = total;
-    el.stLearned.textContent = learned;
-    el.stLeft.textContent = left;
-    el.progBar.style.width = `\${(learned / total) * 100}%`;
-    el.progPercent.textContent = `\${Math.round((learned / total) * 100)}%`;
-    renderLearnedList();
-  }
+  
   el.btnReset.addEventListener('click', () => {
-    if (confirm('Сбросить весь прогресс?')) {
-      learnedSet.clear();
-      updateProgressView();
+    if(confirm('Сбросить весь прогресс?')) {
+        learnedSet.clear();
+        updateProgressView();
     }
   });
 
-  // Утилиты
   function shuffleArray(array) {
-    const a = [...array];
-    for (let i = a.length - 1; i > 0; i--) {
+    for (let i = array.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
-      [a[i], a[j]] = [a[j], a[i]];
+      [array[i], array[j]] = [array[j], array[i]];
     }
-    return a;
+    return array;
   }
 
-  // Старт
-  initDict();
-  updateProgressView();
+  // Инициализация первой вкладки
+  initCards();
 </script>
 </body>
 </html>
