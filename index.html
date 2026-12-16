@@ -612,54 +612,48 @@
     testScore = 0;
     testStreak = 0;
     testTotal = 10;
+    testScoreEl.textContent = '0';
+    testTotalEl.textContent = testTotal;
+    testStreakEl.textContent = '0';
     nextTestQuestion();
   }
   function nextTestQuestion() {
     if (testIndex >= testTotal) {
-      el.btnNextQuestion.style.display = 'none';
+      alert('Тест завершён! Ваш результат: ' + testScore + ' из ' + testTotal);
+      startTest();
       return;
     }
-    el.btnNextQuestion.style.display = 'block';
-    
     const words = unlearnedOnly ? WORDS.filter(w => !learnedSet.has(w.en)) : WORDS;
     if (words.length === 0) {
-        el.qWord.textContent = "Нет слов для теста!";
-        return;
+      alert('Нет слов для теста. Добавьте слова или снимите фильтр "Только невыученные".');
+      return;
     }
-
     const w = words[Math.floor(Math.random() * words.length)];
     const isEnRu = testDirection === 'en-ru';
+    const questionWord = isEnRu ? w.en : w.ru;
+    const correctAnswer = isEnRu ? w.ru : w.en;
     
     el.qLang.textContent = isEnRu ? 'English' : 'Русский';
-    el.qWord.textContent = isEnRu ? w.en : w.ru;
-    
-    const correctAnswer = isEnRu ? w.ru : w.en;
-    const allOptions = isEnRu ? WORDS.map(x => x.ru) : WORDS.map(x => x.en);
-    
-    // Генерируем 3 неправильных варианта
-    let wrongOptions = ;
-    while (wrongOptions.length < 3) {
-      const opt = allOptions[Math.floor(Math.random() * allOptions.length)];
-      if (opt !== correctAnswer && !wrongOptions.includes(opt)) {
-        wrongOptions.push(opt);
-      }
-    }
-    
-    const optionsArr = [correctAnswer, ...wrongOptions];
-    shuffleArray(optionsArr);
-    
+    el.qWord.textContent = questionWord;
     el.options.innerHTML = '';
-    optionsArr.forEach(opt => {
+    
+    const answers = [correctAnswer];
+    while (answers.length < 4) {
+      const r = WORDS[Math.floor(Math.random() * WORDS.length)];
+      const alt = isEnRu ? r.ru : r.en;
+      if (!answers.includes(alt)) answers.push(alt);
+    }
+    shuffleArray(answers);
+    
+    answers.forEach(ans => {
       const btn = document.createElement('div');
       btn.className = 'option';
-      btn.textContent = opt;
-      btn.addEventListener('click', () => checkAnswer(btn, opt === correctAnswer));
+      btn.textContent = ans;
+      btn.addEventListener('click', () => checkAnswer(btn, ans === correctAnswer));
       el.options.appendChild(btn);
     });
     
     testIndex++;
-    el.testTotalEl.textContent = testTotal;
-    el.testScoreEl.textContent = testScore;
   }
   function checkAnswer(btn, isCorrect) {
     const options = document.querySelectorAll('.option');
@@ -668,12 +662,19 @@
       btn.classList.add('correct');
       testScore++;
       testStreak++;
+      testScoreEl.textContent = testScore;
+      testStreakEl.textContent = testStreak;
+      if (testIndex < testTotal) {
+        setTimeout(nextTestQuestion, 1000);
+      }
     } else {
       btn.classList.add('wrong');
       testStreak = 0;
+      testStreakEl.textContent = '0';
+      setTimeout(() => {
+        if (testIndex < testTotal) nextTestQuestion();
+      }, 1500);
     }
-    el.testScoreEl.textContent = testScore;
-    el.testStreakEl.textContent = testStreak;
   }
 
   // Прогресс
@@ -681,13 +682,12 @@
     const total = WORDS.length;
     const learned = learnedSet.size;
     const left = total - learned;
-    const percent = Math.round((learned / total) * 100);
-    
     el.stTotal.textContent = total;
     el.stLearned.textContent = learned;
     el.stLeft.textContent = left;
-    el.progBar.style.width = `\${percent}%`;
-    el.progPercent.textContent = `\${percent}%`;
+    const percent = total > 0 ? Math.round((learned / total) * 100) : 0;
+    el.progBar.style.width = percent + '%';
+    el.progPercent.textContent = percent + '%';
     
     const list = el.learnedListBody;
     list.innerHTML = '';
@@ -695,32 +695,21 @@
       list.innerHTML = '<p class="empty-note">Пока ничего не выучено — начинайте с карточек!</p>';
       return;
     }
-    
-    // Показываем последние выученные (или все, если мало)
-    const learnedList = Array.from(learnedSet);
-    // Для простоты берем первые 20, так как полный список может быть длинным
-    const displayList = learnedList.slice(0, 20); 
-    
-    displayList.forEach(enWord => {
-      const item = document.createElement('div');
-      item.className = 'learned-item';
-      const wordObj = WORDS.find(w => w.en === enWord);
-      item.innerHTML = `<b>${enWord}</b> — ${wordObj.ru}`;
-      list.appendChild(item);
+    [...learnedSet].forEach(en => {
+      const w = WORDS.find(x => x.en === en);
+      if (w) {
+        const div = document.createElement('div');
+        div.className = 'learned-item';
+        div.innerHTML = `<b>${w.en}</b> — ${w.ru}`;
+        list.appendChild(div);
+      }
     });
-    
-    if (learned > 20) {
-        const note = document.createElement('p');
-        note.className = 'empty-note';
-        note.textContent = `... и еще \${learned - 20} слов`;
-        list.appendChild(note);
-    }
   }
   
   el.btnReset.addEventListener('click', () => {
-    if(confirm('Сбросить весь прогресс?')) {
-        learnedSet.clear();
-        updateProgressView();
+    if (confirm('Сбросить весь прогресс?')) {
+      learnedSet.clear();
+      updateProgressView();
     }
   });
 
